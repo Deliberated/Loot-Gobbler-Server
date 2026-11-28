@@ -30,6 +30,7 @@ type profileDoc struct {
 	GuildRank int    `json:"guildRank"` // 0 initiate, 10 member, 20 officer, 30 leader, 40 founder
 	Balloon   *int   `json:"balloon"`   // the colour the player picked for their loot caravan balloon (0-8), if any
 	Tether    *int   `json:"tether"`    // how their balloon is tied to their wagon (0-4), if they picked it
+	Paint     *int   `json:"paint"`     // their wagon's paint (0-5), if they picked one
 }
 
 type guildMember struct {
@@ -39,6 +40,7 @@ type guildMember struct {
 	LastActive int64  `json:"lastActive,omitempty"` // last upload of any data
 	Balloon    *int   `json:"balloon,omitempty"`    // their balloon's colour (0-8), if they picked one
 	Tether     *int   `json:"tether,omitempty"`     // how their balloon is tied to their wagon (0-4), if they picked it
+	Paint      *int   `json:"paint,omitempty"`      // their wagon's paint (0-5), if they picked one
 }
 
 type guildResponse struct {
@@ -124,7 +126,7 @@ func (s *Server) guildOf(ctx context.Context, user *store.User) (string, []guild
 	for _, d := range docs {
 		p, ok := profiles[d.UserID]
 		if ok && strings.EqualFold(p.Guild, guild) {
-			members = append(members, guildMember{ID: d.UserID, IGN: d.IGN, GuildRank: p.GuildRank, LastActive: last[d.UserID], Balloon: p.Balloon, Tether: p.Tether})
+			members = append(members, guildMember{ID: d.UserID, IGN: d.IGN, GuildRank: p.GuildRank, LastActive: last[d.UserID], Balloon: p.Balloon, Tether: p.Tether, Paint: p.Paint})
 			if p.GuildRank > nameRank {
 				name, nameRank = p.Guild, p.GuildRank
 			}
