@@ -53,6 +53,7 @@ type caravanResponse struct {
 	Guild   string          `json:"guild"`
 	Range   string          `json:"range"`
 	Season  currentSeason   `json:"season"` // the season running now
+	Animal  int             `json:"animal"` // pulling the caravan (0 ox, 1 horse, 2 llama, 3 camel; see animals.go)
 	Members []caravanMember `json:"members"`
 }
 
@@ -143,7 +144,11 @@ func (s *Server) guildCaravan(w http.ResponseWriter, r *http.Request) error {
 		}
 		return strings.ToLower(rows[i].IGN) < strings.ToLower(rows[j].IGN)
 	})
-	writeJSON(w, http.StatusOK, caravanResponse{Guild: guild, Range: rng, Season: season, Members: rows})
+	animal, err := s.guildAnimal(ctx, guild, user.ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, caravanResponse{Guild: guild, Range: rng, Season: season, Animal: animal.Animal, Members: rows})
 	return nil
 }
 

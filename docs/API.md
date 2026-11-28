@@ -149,6 +149,15 @@ Players are grouped by the in-game guild their client reports in the `profile` d
 
 `guildRank` is the game's value: 0 initiate, 10 member, 20 officer, 30 leader, 40 founder.
 
+## Caravan animal
+
+The animal pulling a guild's loot caravan (0 ox, 1 horse, 2 llama, 3 camel) is voted for per battle pass: each season in two halves, its middle on the weekday and at the time of day the season ends (whole weeks before its end); the first known season (its start unknown) is one period. When a period is over, the animal with the most votes in it pulls the caravan through the next; a tie picks one of the tied, the same for everyone; no votes keep the animal. It starts with the ox. `/guild/caravan` gives the animal pulling now as `animal`.
+
+| Method | Path | Body → Response |
+|---|---|---|
+| GET | `/guild/animal` | `{"animal", "period": {"start", "end"}, "votes": [ox, horse, llama, camel], "mine"}`: the animal pulling now, the vote running (`end` 0 while the next season is not known), its votes so far, and your vote in it (`null` if none). |
+| POST | `/guild/animal/vote` | `{"animal"}` (0-3) → the same as `GET /guild/animal`. One vote per member and period; a later one replaces it. |
+
 ## Seasons
 
 The game only says when a season ends, so clients report the seasons the game lists (its mission seasons) and the server keeps them. A season starts when the one before it ends; seasons ending at the same moment (side tracks next to the main one) count as one.
