@@ -99,7 +99,7 @@ func TestCaravanBalloonColour(t *testing.T) {
 	admin := e.newAdmin()
 	bob := e.newUser(admin, "Bob", "203.0.113.2")
 	admin.put("profile", map[string]any{"ign": "Hoster", "guild": "Gobblers", "guildRank": 40})
-	bob.put("profile", map[string]any{"ign": "Bob", "guild": "Gobblers", "guildRank": 10, "balloon": 4, "tether": 2, "paint": 3})
+	bob.put("profile", map[string]any{"ign": "Bob", "guild": "Gobblers", "guildRank": 10, "balloon": 4, "tether": 2, "paint": 3, "wheels": 1})
 	members := bob.expect(200, "GET", "/api/v1/guild/caravan", nil).body["members"].([]any)
 	got, ties, paints := map[string]any{}, map[string]any{}, map[string]any{}
 	for _, m := range members {
@@ -107,6 +107,9 @@ func TestCaravanBalloonColour(t *testing.T) {
 		got[mm["ign"].(string)] = mm["balloon"]
 		ties[mm["ign"].(string)] = mm["tether"]
 		paints[mm["ign"].(string)] = mm["paint"]
+		if mm["ign"] == "Bob" && mm["wheels"] != 1.0 {
+			t.Fatalf("Bob's wheels %v", mm["wheels"])
+		}
 	}
 	if got["Bob"] != 4.0 || got["Hoster"] != nil || ties["Bob"] != 2.0 || ties["Hoster"] != nil {
 		t.Fatalf("balloons %v, tethers %v", got, ties)
