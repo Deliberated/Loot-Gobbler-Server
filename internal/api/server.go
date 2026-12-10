@@ -43,6 +43,8 @@ type Server struct {
 	limits  *limits
 	now     func() time.Time
 	mux     *http.ServeMux
+	// who plays with whom, per guild and range, until a member's runs change
+	together togetherCache
 }
 
 // limits are the brute-force counters. Only failures count, except for registrations without a token.
@@ -118,6 +120,7 @@ func (s *Server) routes() {
 	s.handle("GET /api/v1/guild/upe/runs", s.guildUpeRuns)
 	s.handle("GET /api/v1/guild/questmaps", s.guildQuestMaps)
 	s.handle("GET /api/v1/guild/looks", s.guildLooks)
+	s.handle("GET /api/v1/guild/together", s.guildTogether)
 	s.handle("GET /api/v1/guild/facts", s.guildFacts)
 	s.handle("GET /api/v1/guild/upe", s.guildUpe)
 	s.handle("GET /api/v1/scoring", s.getScoring)

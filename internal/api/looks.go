@@ -54,17 +54,86 @@ type characterLookDoc struct {
 // (moved, its first second starting moveAt ms after "from"); none of these from older clients.
 type runLook struct {
 	lookDoc
-	Source     string  `json:"source"`
-	Alive      bool    `json:"alive,omitempty"`
-	LastPlayed int64   `json:"lastPlayed,omitempty"`
-	MaxHP      int     `json:"maxHp,omitempty"`
-	HitAt      []int64 `json:"hitAt,omitempty"`
-	HitDamage  []int   `json:"hitDamage,omitempty"`
-	Dealt      int64   `json:"dealt,omitempty"`
-	QuickUsed  []int   `json:"quickUsed,omitempty"`
-	QuickAt    []int64 `json:"quickAt,omitempty"` // when each was used, ms after the asked "from"
-	MoveAt     int64   `json:"moveAt,omitempty"`
-	Moved      []int   `json:"moved,omitempty"`
+	Source     string     `json:"source"`
+	Alive      bool       `json:"alive,omitempty"`
+	LastPlayed int64      `json:"lastPlayed,omitempty"`
+	MaxHP      int        `json:"maxHp,omitempty"`
+	HitAt      []int64    `json:"hitAt,omitempty"`
+	HitDamage  []int      `json:"hitDamage,omitempty"`
+	Dealt      int64      `json:"dealt,omitempty"`
+	QuickUsed  []int      `json:"quickUsed,omitempty"`
+	QuickAt    []int64    `json:"quickAt,omitempty"` // when each was used, ms after the asked "from"
+	MoveAt     int64      `json:"moveAt,omitempty"`
+	Moved      []int      `json:"moved,omitempty"`
+	Fights     []runFight `json:"fights,omitempty"`
+}
+
+// runFight is a boss fight of the member's own run, as their client sniffed it: their own damage, the damage they
+// took and the hits, so the asking client can put these in place of what it only observed of them. fightStart is
+// ms after the asked "from".
+type runFight struct {
+	ObjectType int    `json:"objectType"`
+	Name       string `json:"name"`
+	FightStart int64  `json:"fightStart"`
+	FightMs    int64  `json:"fightMs"`
+	Damage     int64  `json:"damage"`
+	Taken      int64  `json:"taken"`
+	Hits       *int   `json:"hits,omitempty"`
+	Died       bool   `json:"died,omitempty"`
+}
+
+// the parts of a synced DPS history run read for the fights
+type dpsRunDoc struct {
+	Dungeon    string `json:"dungeon"`
+	Start      int64  `json:"start"`
+	DurationMs int64  `json:"durationMs"`
+	GuildHall  bool   `json:"guildHall"`
+	Bosses     []struct {
+		Name       string `json:"name"`
+		ObjectType int    `json:"objectType"`
+		FightMs    int64  `json:"fightMs"`
+		FightStart int64  `json:"fightStart"`
+		Players    []struct {
+			Me     bool  `json:"me"`
+			Damage int64 `json:"damage"`
+			Taken  int64 `json:"taken"`
+			Hits   *int  `json:"hits"`
+			Died   bool  `json:"died"`
+		} `json:"players"`
+	} `json:"bosses"`
+}
+
+// runFights are the member's own rows of their DPS run of that dungeon overlapping [from, to] the most.
+func runFights(data json.RawMessage, dungeon string, from, to int64) []runFight {
+	var runs []dpsRunDoc
+	if json.Unmarshal(data, &runs) != nil {
+		return nil
+	}
+	var best *dpsRunDoc
+	var bestOverlap int64
+	for i, v := range runs {
+		end := v.Start + v.DurationMs
+		if v.GuildHall || !strings.EqualFold(v.Dungeon, dungeon) || v.Start > to+lookSlackMs || end < from-lookSlackMs {
+			continue
+		}
+		overlap := min(end, to) - max(v.Start, from)
+		if best == nil || overlap > bestOverlap {
+			best, bestOverlap = &runs[i], overlap
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	var out []runFight
+	for _, b := range best.Bosses {
+		for _, p := range b.Players {
+			if p.Me {
+				out = append(out, runFight{ObjectType: b.ObjectType, Name: b.Name, FightStart: b.FightStart - from, FightMs: b.FightMs,
+					Damage: p.Damage, Taken: p.Taken, Hits: p.Hits, Died: p.Died})
+			}
+		}
+	}
+	return out
 }
 
 type runLooksResponse struct {
@@ -95,7 +164,7 @@ func (s *Server) guildLooks(w http.ResponseWriter, r *http.Request) error {
 		if m.ID == user.ID {
 			continue
 		}
-		items, err := store.ListData(ctx, s.store.DB(), m.ID, []string{"dungeon_visits", "characters"}, true)
+		items, err := store.ListData(ctx, s.store.DB(), m.ID, []string{"dungeon_visits", "characters", "dps_history"}, true)
 		if err != nil {
 			return err
 		}
@@ -128,6 +197,7 @@ func (s *Server) guildLooks(w http.ResponseWriter, r *http.Request) error {
 			if len(v.Moved) > 0 {
 				e.MoveAt, e.Moved = v.Start-from, v.Moved
 			}
+			e.Fights = runFights(items["dps_history"].Data, dungeon, from, to)
 			resp.Looks = append(resp.Looks, e)
 			if v.Look != nil && v.Look.ClassType > 0 {
 				continue
