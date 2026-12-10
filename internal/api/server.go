@@ -125,6 +125,11 @@ func (s *Server) routes() {
 	s.handle("GET /api/v1/guild/settings", s.getGuildSettings)
 	s.handle("PUT /api/v1/admin/guild/settings", s.putGuildSettings)
 
+	s.handle("GET /api/v1/reports", s.getReports)
+	s.handle("POST /api/v1/reports", s.postReport)
+	s.handle("DELETE /api/v1/reports/{ign}", s.deleteReport)
+	s.handle("DELETE /api/v1/admin/reports/{ign}", s.clearReports)
+
 	s.handle("GET /api/v1/quests", s.getQuests)
 	s.handle("POST /api/v1/quests/suggestions", s.suggestQuest)
 	s.handle("GET /api/v1/admin/quests", s.listQuestPool)
